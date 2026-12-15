@@ -19,7 +19,7 @@ Measure & Q1 & Median & Q3 \\
 \end{table}
 
 \subsection{Forecasting performance}
-M2 reduced MAE relative to M1 by 0.577 percentage points (Table~\ref{tab:primary}). The conditional 95\% bootstrap interval was approximately $[0.000,1.265]$, with the lower endpoint within 0.001 of zero. M2 improved mean absolute error for 14 of 19 patients and in seven of ten repetitions. Omitting one patient's errors at a time gave reductions of 0.294 to 0.697 points. M2 also outperformed MC by 0.791 points. However, M0 had the lowest MAE and RMSE. The M0 minus M2 contrast was $-0.294$ ($[-1.408,0.772]$).
+M2 reduced MAE relative to M1 by 0.577 percentage points (Table~\ref{tab:primary}). The conditional 95\% bootstrap interval was approximately $[0.000,1.265]$, with the lower endpoint within 0.001 of zero. M2 improved mean absolute error for 14 of 19 patients and in seven of ten repetitions (two losses and one tie, range $-0.731$ to $3.436$, Fig.~\ref{fig:paired}). Omitting one patient's errors at a time gave reductions of 0.294 to 0.697 points. M2 also outperformed MC by 0.791 points ($[0.048,2.090]$). However, M0 had the lowest MAE and RMSE. The M0 minus M2 contrast was $-0.294$ ($[-1.408,0.772]$).
 
 \begin{table}[t]
 \centering
@@ -35,7 +35,18 @@ Model & MAE & RMSE & Bias \\
 \end{tabular}
 \end{table}
 
+
+Keeping zero targets ($n=22$) reduced the M1 minus M2 contrast to 0.307 ($[-0.274,0.892]$).
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{errors.png}
+\caption{Patient-level differences in absolute error (M1 minus M2), averaged over ten repetitions and sorted. Positive values favor M2.}
+\label{fig:paired}
+\end{figure}
+
 \subsection{Sensitivity and secondary analyses}
-Keeping zero targets reduced the M1 minus M2 contrast to 0.307 ($[-0.274,0.892]$). Clipping predictions on the primary cohort yielded 0.447 ($[-0.038,1.026]$). On sustained /a/, M1 and M2 achieved MAEs of 9.202 and 9.399 ($n=24$). Restricting /a/ to the same 19 patients as /e/ gave a contrast of $-0.162$ ($[-0.681,0.306]$).
+Clipping predictions on the primary cohort yielded 0.447 ($[-0.038,1.026]$). On sustained /a/, M1 and M2 achieved MAEs of 9.202 and 9.399 ($n=24$, difference $-0.197$, interval $[-0.660,0.161]$). Restricting /a/ to the same 19 patients as /e/ gave a contrast of $-0.162$ ($[-0.681,0.306]$).
+
+On /e/, M2 minus M3 was $-0.007$ ($[-0.166,0.114]$) and M3 minus M4 was $-0.008$ ($[-0.071,0.067]$). Excluding patients with vowel comments left 16 patients (M1 9.830, M2 9.805, difference 0.025, $[-1.637,1.612]$). Separately, excluding sentence comments left ten patients. With leave-one-patient-out validation, M3 scored 12.849 and M4 scored 19.679 (difference $-6.831$, $[-20.722,0.364]$). Applying both screens left eight patients, below the fitting threshold.
 
 Among 18 patients with nonzero Ses2 nasometry, MAE was 10.301 for M0, 12.183 for M1, 11.191 for M2, 14.807 for persistence and 16.372 for residual regression. The persistence minus M2 interval was wide ($[-3.304,11.530]$). In M2, shimmer change had the largest mean absolute SHAP value (0.650 points), yet its coefficient was nonzero in only 49.5\% of half-sample fits, weighted by held-out fold size.
