@@ -1,0 +1,39 @@
+\section{Materials and Dataset}
+\label{sec:data}
+\subsection{Corpus, visits and outcome}
+We use the functional endoscopic sinus surgery (FESS) cohort of CUCO, a longitudinal voice and speech corpus recorded at Hospital Universitario de Fuenlabrada, Spain \cite{hernandez2024}. The corpus holds 3,800 recordings from 107 speakers of Castilian Spanish in four surgical cohorts, and the FESS cohort has 27 patients. Each patient was scheduled for three visits: about two weeks before surgery (Ses1), about two weeks after surgery (Ses2), and about three months after surgery (Ses3). The recordings cover sustained and isolated vowels, standard words and sentences, and spontaneous speech, linked by patient and visit to clinical assessments. We took release v3 (\texttt{cuco\_db\_v3.zip}, CC BY-NC-ND 4.0) from its Zenodo record on 11 December 2026 \cite{cuco_zenodo}, fetching only the tables and the FESS audio.
+
+The outcome is nasalance (\%) measured with the Nasometer during sustained /eh:/ at Ses3. The primary models use no nasometry inputs. Only persistence and residual forecasts require Ses2 nasalance, so a patient who lacks it can still enter the primary comparison. The unit of analysis is the patient, and the recordings of one patient are not independent observations. The precomputed acoustic table in the release describes sustained /a/ for the septoplasty, tonsillectomy and control groups only and has no FESS rows, so all FESS features below are our own.
+
+\subsection{Linkage and eligibility}
+Each recording was keyed by patient, session, task and take and linked to the visit label and the nasometer record. The planned check of visit timing (Ses2 between 7 and 28 days and Ses3 between 56 and 126 days after surgery) could not be run. The release gives surgery dates to the month only and has no visit dates, so every visit is placed by its session label alone.
+
+A patient enters the primary cohort with at least one usable recording of the same vowel at both Ses1 and Ses2 and a valid /eh:/ nasalance value at Ses3. A Ses3 value counts as missing if it lies outside 0 to 100\%, is flagged as invalid, or cannot be linked to the task. Missing outcomes are not imputed. All 27 patients have a nasometry value at every visit, but three values per visit are exactly 0.00\%, and their status as measurements or missing-value codes is unresolved. The primary analysis treats these as missing and a sensitivity analysis keeps them. We set this rule after the outcome values had been seen, so it is not blind to the outcome. Other extreme values stay in, and a large forecast error is never a reason to remove a patient. Each secondary comparison adds one requirement to the primary criteria, such as measured Ses2 nasalance for the carry-forward reference.
+
+\subsection{Recording quality control}
+The planned review by two listeners blinded to nasalance has not yet taken place. For this run, an automatic check excluded a take if it was shorter than 0.5\,s, had more than 0.1\% clipped samples, or had fewer than half of its pitch frames voiced. The log keeps the reason for each exclusion and the number of usable takes per patient and visit.
+
+\subsection{Acoustic feature extraction}
+Conventional measures were extracted with Praat 6.1.38 through Parselmouth 0.4.7 \cite{boersma_praat,jadoul2018}. The original protocol specified sustained /a/ (A1--A3). The extraction run instead prioritized isolated /e/ (one take per visit) for its phonetic proximity to the nasometry vowel. The two tasks differ in duration and acquisition. These files are pre-cut vowels with a median length of 0.8\,s, so the planned rule of taking the middle 1\,s of a stable segment of at least 1\,s would have removed most of them. We instead analyzed the central $\min(1\,\mathrm{s},\,0.8T)$ of each file of length $T$. The three sustained /a/ takes per visit, summarized by their median, form a sensitivity task. The same vowel is always used at Ses1 and Ses2, because a change of vowel alters acoustic measures on its own \cite{hernandez2024,patel2018}.
+
+Audio was analyzed at its original 44.1\,kHz rate, without filtering or amplitude normalization, using the settings in Table~\ref{tab:features}. Undefined values are left missing rather than set to zero. As a check on the extractor, we ran it on 242 sustained /a/ files from the control group and compared the output with the precomputed CUCO values. Fundamental frequency agreed closely (Spearman $\rho=0.97$), while formants, jitter, shimmer and HNR differed in level or rank ($\rho$ from 0.12 for $F_1$ to 0.82 for $F_2$). Rank correlations alone cannot establish agreement in absolute units. We therefore use one extraction pipeline throughout.
+
+\begin{table}[t]
+\centering
+\caption{Acoustic measures and Praat settings used in this run (not tuned).}
+\label{tab:features}
+\small
+\begin{tabular}{@{}lp{0.68\linewidth}@{}}
+\toprule
+\textbf{Measure} & \textbf{Extraction setting} \\
+\midrule
+$F_0$ (Hz) & Raw cross-correlation, 75--600\,Hz; median of voiced frames. \\
+$F_1$--$F_3$ (Hz) & Burg LPC, 5 formants, 25\,ms window, pre-emphasis from 50\,Hz; ceiling 5000\,Hz (male) or 5500\,Hz (female); median over voiced frames. \\
+Jitter (\%) & Local; periodic point process (cc), periods 1/600 to 1/75\,s, maximum period factor 1.3. \\
+Shimmer (\%) & Local; as jitter, maximum amplitude factor 1.6. \\
+HNR (dB) & Harmonicity (cc), 10\,ms step, minimum pitch 75\,Hz, silence threshold 0.1, 1 period per window; mean of voiced frames. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+

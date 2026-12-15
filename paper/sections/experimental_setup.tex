@@ -1,0 +1,19 @@
+\section{Experimental Design and Evaluation}
+\label{sec:setup}
+\subsection{Nested patient-level validation}
+We will apply the eligibility rules in Section~\ref{sec:data} separately to each comparison. All recordings from one patient stay together. For $n\geq15$ eligible patients, we plan ten repetitions of five-fold validation (seeds 2026--2035). For $10\leq n<15$ we will leave out one patient at a time. Below ten patients or when inner tuning is infeasible, we will report only descriptive summaries. These are operational limits, with no guarantee of adequate precision.
+
+Within each outer training set, three-fold validation will select each model's parameters separately on shared splits \cite{varma2006}. We refit preprocessing in every inner training partition. We minimize pooled validation MAE over $\alpha\in\{0.001,0.01,0.1,1,10,100\}$ and $\rho\in\{0.1,0.5,0.9,1\}$, breaking ties within $10^{-8}$ in favor of larger $\alpha$, then larger $\rho$. We refit the selected pipeline on all outer training patients. Optional benchmarks use partial least squares, radial basis support vector regression and Gaussian process regression on M2 inputs with the same outer splits.
+
+\subsection{Paired errors and uncertainty}
+For model $m$ and repeat $r$, let $e_{imr}=\hat y_{imr}-y_{i,3}$ denote held-out error. We average absolute errors across repeats before aggregating across patients. With $R=1$ for leave-one-patient-out validation, the primary contrast is
+\[
+ d_i=\frac{1}{R}\sum_{r=1}^{R}(|e_{i,1,r}|-|e_{i,2,r}|),\quad
+ \Delta\mathrm{MAE}=\frac{1}{n}\sum_{i=1}^{n}d_i .
+\]
+Here indices 1 and 2 denote M1 and M2. Positive values favor M2. We also report the square root of the mean squared error and the mean signed error across all patient--repeat pairs. Positive bias indicates overprediction. All three metrics use nasalance percentage points.
+
+We will resample $n$ patients with replacement 2,000 times, retaining each patient's paired errors across repeats. The 2.5th and 97.5th percentiles of the resampled mean differences give an interval conditional on the fitted forecasts. We will examine variation by split and recompute the contrast omitting each patient's errors in turn. Sensitivity analyses will retain unflagged zeros, repeat the comparison on sustained /a/, and compare raw forecasts with predictions clipped to $[0,100]$.
+
+\subsection{Feature interpretation}
+For models outperforming persistence on matched patients, we plan to compute held-out SHAP contributions using the corresponding training background \cite{lundberg2017shap,celepli25}. Repeated training half-samples will estimate how often each coefficient exceeds $10^{-8}$ in magnitude \cite{meinshausen2010stability}. These frequencies describe stability and do not determine feature inclusion.

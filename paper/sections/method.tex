@@ -1,0 +1,40 @@
+\section{Proposed Method}
+\label{sec:method}
+\subsection{Within-patient change}
+Let $\mathbf{x}_{i,s}$ contain the seven measures in Table~\ref{tab:features} for patient $i$ at visit $s$. We compute $\Delta\mathbf{x}_i=\mathbf{x}_{i,2}-\mathbf{x}_{i,1}$ in the original units before imputation. A difference is missing if either measurement is unavailable. For each measure, paired plots will show individual trajectories alongside the number of observed pairs, median change and interquartile range. No imputed value enters these summaries. We retain all candidate measures for prediction regardless of the direction of the group change.
+
+\begin{table}[t]
+\centering
+\caption{Inputs available at Ses2. All models forecast the same measured Ses3 outcome. Brackets denote concatenation.}
+\label{tab:feature-configurations}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Model & Input & Purpose \\
+\midrule
+M0 & Training median of $y_{3}$ & Constant reference \\
+M1 & $\mathbf{x}_{2}$ & Early acoustics \\
+M2 & $[\mathbf{x}_{2},\Delta\mathbf{x}]$ & Paired acoustics \\
+MC & $[\mathbf{x}_{1},\mathbf{x}_{2}]$ & Encoding control \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Direct forecasts and controls}
+Table~\ref{tab:feature-configurations} separates two questions. M1 versus M2 tests the value of retaining a preoperative recording. M2 versus MC tests the choice of coordinates. With complete pairs, $\mathbf{x}_{1}=\mathbf{x}_{2}-\Delta\mathbf{x}$, so M2 and MC contain the same information. A penalty on coefficients can nevertheless yield different forecasts in the two coordinate systems. We will refit this control on complete pairs with identical base features to avoid confounding encoding with imputation.
+
+In each training partition, we drop columns with more than 20\% missing values, impute continuous variables by their training medians, remove constant columns and standardize using training means and standard deviations. M1 and M2 share the fitted Ses2 transformation. We process the change block separately and apply each fitted transformation unchanged to held-out patients.
+
+For standardized inputs $\mathbf{z}_i$, Elastic Net estimates an intercept and a shared coefficient vector by minimizing \cite{zou2005}
+\[
+\frac{1}{2n_{\mathrm{tr}}}
+\sum_{i\in\mathcal{T}}
+(y_{i,3}-\beta_0-\mathbf{z}_i^\top\boldsymbol{\beta})^2
++\alpha\left[\rho\lVert\boldsymbol{\beta}\rVert_1+
+\frac{1-\rho}{2}\lVert\boldsymbol{\beta}\rVert_2^2\right],
+\]
+where $\mathcal{T}$ is the training set, $n_{\mathrm{tr}}=|\mathcal{T}|$, $\alpha$ controls the penalty strength, and $\rho$ sets the balance between the sparsity and shrinkage penalties. Each patient's forecast uses their own inputs and the shared fitted coefficients.
+The response $y_{i,3}$ is measured nasalance in percentage points. M0 uses the training median, which minimizes absolute error among constant forecasts. For patients with valid Ses2 nasometry, persistence predicts $y_{i,2}$. A separate Elastic Net uses M2 inputs to estimate $r_i=y_{i,3}-y_{i,2}$ and predicts $y_{i,2}+\hat r_i$. We refit direct models on this same subset.
+
+\subsection{Exploratory extensions}
+M3 adds baseline age, recorded sex and the Ses2 nasality questionnaire total when available. Categorical inputs use training modes and one-hot encoding. M4 adds sentence features from a frozen PANNs CNN14 encoder \cite{kong2020panns}. For mono 32\,kHz speech, we average 2,048-dimensional embeddings first across takes and then equally across sentence types present at both visits. We concatenate the Ses2 vector and its change, center the resulting 4,096 columns and fit principal component analysis on training patients alone. We standardize up to four scores, bounded by the centered training rank. Each extension requires refitting its predecessor on the same patients and splits. We omit M4 if the checkpoint, matched sentences or nonzero components are unavailable. A separate comparison may add paired antiformant measures to M2 if tracking quality can be verified.
