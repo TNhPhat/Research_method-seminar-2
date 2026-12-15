@@ -1,4 +1,4 @@
-from models import cohort
+from models import cohort, splits, FEATURES
 import pandas as pd, numpy as np
 import matplotlib
 
@@ -10,27 +10,28 @@ metrics = []
 contrasts = []
 changes = []
 repeats = []
-for mode in ["primary", "zeros", "sustained", "common", "matched"] + (
-    [] if "--partial" in sys.argv else ["spectral"]
+for mode in ["primary", "zeros", "sustained", "common", "matched", "vowel_qc"] + (
+    [] if "--partial" in sys.argv else ["spectral", "sentence_qc"]
 ):
     d = cohort(mode)
     f = pd.read_csv("private/" + mode + ".csv")
     assert not f.duplicated(["ID", "seed", "model"]).any()
-    assert set(d.index) == set(f.ID) and set(f.seed) == set(range(2026, 2036))
+    seeds = {seed for seed, _ in splits(len(d))}
+    assert set(d.index) == set(f.ID) and set(f.seed) == seeds
     assert (f.groupby(["ID", "seed"]).fold.nunique() == 1).all()
-    assert f.groupby(["ID", "model"]).size().eq(10).all()
+    assert f.groupby(["ID", "model"]).size().eq(len(seeds)).all()
     np.testing.assert_allclose(f.y, d.loc[f.ID, "NASOMETRY3"])
     if mode in ("primary", "sustained"):
         fig, axes = plt.subplots(2, 4, figsize=(10, 5), layout="constrained")
         for i, ax in enumerate(axes.flat[:7]):
-            name = d.columns[i + 5][:-2]
-            a = d.iloc[:, i + 5]
-            b = d.iloc[:, i + 12]
+            name = FEATURES[i]
+            a = d[name + "_1"]
+            b = d[name + "_2"]
             changes.append(
                 [
                     mode,
                     name,
-                    len(a),
+                    (b - a).count(),
                     a.median(),
                     b.median(),
                     *(b - a).quantile([0.25, 0.5, 0.75]),
@@ -74,6 +75,24 @@ for mode in ["primary", "zeros", "sustained", "common", "matched"] + (
                 continue
             delta = w[a] - w[b]
             v = delta.groupby(level=0).mean().values
+            if mode == "primary" and not clipped and (a, b) == ("M1", "M2"):
+                fig, ax = plt.subplots(figsize=(3.35, 1.26), layout="constrained")
+                ordered = np.sort(v)
+                ax.axhline(0, color="0.35", lw=0.8)
+                ax.bar(
+                    np.arange(1, len(v) + 1),
+                    ordered,
+                    color=np.where(ordered > 0, "#126564", "#a33f22"),
+                )
+                ax.set_xticks([1, 5, 10, 15, 19])
+                ax.set_xlabel(
+                    "Patient rank by error difference", fontsize=8, labelpad=1
+                )
+                ax.set_ylabel("M1 − M2 (pp)", fontsize=8)
+                ax.tick_params(labelsize=7, pad=1)
+                ax.spines[["top", "right"]].set_visible(False)
+                fig.savefig("paper/errors.png", dpi=350)
+                plt.close(fig)
             byseed = delta.groupby(level=1).mean()
             repeats.extend([mode, clipped, a, b, k, x] for k, x in byseed.items())
             ci = np.quantile(

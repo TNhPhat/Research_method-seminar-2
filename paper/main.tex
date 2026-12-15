@@ -2,13 +2,16 @@
 % Based on the official Interspeech27 Paper Kit supplied by the author.
 % Class and IEEEtran.bst are unmodified originals from the kit.
 % Named course copy (default). For anonymous review, use \documentclass{Interspeech27} instead.
+\ifdefined\AnonymousReview
+\documentclass{Interspeech27}
+\else
 \documentclass[cameraready]{Interspeech27}
-% \documentclass{Interspeech27}
+\fi
 
 % booktabs and amsmath are loaded by the official class.
 
 \title{Forecasting Three-Month Nasalance After Functional Endoscopic Sinus Surgery Using Early Acoustic Changes}
-% Author order follows Seminar 1. Confirm the final spelling/order with everyone.
+% Author order follows Seminar 1.
 \author[affiliation={1}]{Nhat Phat}{Truong}
 \author[affiliation={1}]{Dinh Cao Minh Hao}{Vo}
 \author[affiliation={1}]{Tan An}{Vo}

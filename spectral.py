@@ -54,15 +54,16 @@ def embed(f):
     return v
 
 
-data = {}
-for i in pd.read_csv("private/e.csv").ID:
-    visits = []
-    for q in ["agua", "brasero", "dia", "mesa"]:
-        fs = [Path(f"private/raw/FESS_ses{s}_{q}_{i:04}.wav") for s in [1, 2]]
-        if all(f.exists() for f in fs):
-            visits.append([embed(f) for f in fs])
-    if visits:
-        a, b = np.mean(visits, axis=0)
-        data[i] = np.r_[b, b - a]
-    print(len(data), len(visits), flush=True)
-pd.DataFrame.from_dict(data, orient="index").to_csv("private/spec.csv")
+if __name__ == "__main__":
+    data = {}
+    for i in pd.read_csv("private/e.csv").ID:
+        visits = []
+        for q in ["agua", "brasero", "dia", "mesa"]:
+            fs = [Path(f"private/raw/FESS_ses{s}_{q}_{i:04}.wav") for s in [1, 2]]
+            if all(f.exists() for f in fs):
+                visits.append([embed(f) for f in fs])
+        if visits:
+            a, b = np.mean(visits, axis=0)
+            data[i] = np.r_[b, b - a]
+        print(len(data), len(visits), flush=True)
+    pd.DataFrame.from_dict(data, orient="index").to_csv("private/spec.csv")

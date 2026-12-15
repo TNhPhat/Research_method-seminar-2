@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import ElasticNet
-from models import pred, grid, candidates, cohort
+from models import pred, grid, candidates, cohort, eligible, prepare, splits
 
 
 class Validation(unittest.TestCase):
@@ -13,6 +13,32 @@ class Validation(unittest.TestCase):
         self.y = rng.normal(size=18)
         self.tr = np.arange(15)
         self.te = np.arange(15, 18)
+
+    def test_missing_and_small_cohorts(self):
+        d = pd.DataFrame(
+            dict(
+                NASOMETRY3=[8, 0, np.nan, 10],
+                NASOMETRY2=[np.nan, 7, 3, 2],
+                AGE=[np.nan] * 4,
+            )
+        )
+        self.assertEqual(list(eligible(d, "primary").index), [0, 3])
+        self.assertEqual(list(eligible(d, "matched").index), [3])
+        self.assertEqual(list(eligible(d, "zeros").index), [0, 1, 3])
+        x = np.array(
+            [
+                [1, 0, 1],
+                [2, 0, np.nan],
+                [3, 1, np.nan],
+                [4, 0, 2],
+                [np.nan, np.nan, 3],
+                [999, 1, 999],
+            ]
+        )
+        np.testing.assert_allclose(prepare(x, np.arange(5), (1,))[4], [2.5, 0, 0])
+        self.assertEqual(len(list(splits(10))), 1)
+        with self.assertRaises(ValueError):
+            list(splits(9))
 
     def test_reference_solver(self):
         x = self.x[:, :6]
@@ -51,21 +77,27 @@ class Validation(unittest.TestCase):
     @unittest.skipUnless(Path("private/primary.csv").exists(), "requires local runs")
     def test_rebuild_metrics_and_splits(self):
         s = pd.read_csv("results/metrics.csv")
-        for mode, g in s[~s.clipped].groupby("mode"):
+        for mode, g in s.groupby("mode"):
             d = cohort(mode)
             f = pd.read_csv("private/" + mode + ".csv")
-            assert list(d.columns[5:]) == [
-                k + "_" + v
-                for v in "12"
-                for k in ("F0", "F1", "F2", "F3", "jitter", "shimmer", "HNR")
-            ]
+            assert set(d.columns).issuperset(
+                [
+                    k + "_" + v
+                    for v in "12"
+                    for k in ("F0", "F1", "F2", "F3", "jitter", "shimmer", "HNR")
+                ]
+            )
             for row in g.itertuples():
                 a = f[f.model == row.model]
-                self.assertEqual(len(a), 10 * len(d))
+                self.assertEqual(len(a), len(list(splits(len(d)))) * len(d))
                 self.assertTrue(a.groupby("seed").ID.nunique().eq(len(d)).all())
+                self.assertEqual(len(d), row.n)
+                preds = a.pred.clip(0, 100) if row.clipped else a.pred
+                errors = preds.to_numpy() - d.loc[a.ID, "NASOMETRY3"].to_numpy()
                 np.testing.assert_allclose(
-                    abs(d.loc[a.ID, "NASOMETRY3"].values - a.pred).mean(),
-                    row.MAE,
+                    [abs(errors).mean(), np.sqrt((errors**2).mean()), errors.mean()],
+                    [row.MAE, row.RMSE, row.bias],
+                    rtol=0,
                     atol=1e-7,
                 )
             for (_, fold), a in f.groupby(["seed", "fold"]):
