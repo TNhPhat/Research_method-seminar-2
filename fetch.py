@@ -49,7 +49,11 @@ def fetch(group):
             time.sleep(10 * (attempt + 1))
 
 
-groups = ["Clinical/clinical_Ses", "Metadata/audio_comments.csv"] + [
+groups = [
+    "Audio features/audiofeatures_Ses",
+    "Clinical/clinical_Ses",
+    "Metadata/audio_comments.csv",
+] + [
     f"Fess/{t}/{s}/"
     for t in [
         "Vowels/E",
