@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import ElasticNet
-from models import pred, grid, candidates, cohort
+from models import pred, grid, candidates, cohort, eligible, prepare, splits
 
 
 class Validation(unittest.TestCase):
@@ -13,6 +13,32 @@ class Validation(unittest.TestCase):
         self.y = rng.normal(size=18)
         self.tr = np.arange(15)
         self.te = np.arange(15, 18)
+
+    def test_missing_and_small_cohorts(self):
+        d = pd.DataFrame(
+            dict(
+                NASOMETRY3=[8, 0, np.nan, 10],
+                NASOMETRY2=[np.nan, 7, 3, 2],
+                AGE=[np.nan] * 4,
+            )
+        )
+        self.assertEqual(list(eligible(d, "primary").index), [0, 3])
+        self.assertEqual(list(eligible(d, "matched").index), [3])
+        self.assertEqual(list(eligible(d, "zeros").index), [0, 1, 3])
+        x = np.array(
+            [
+                [1, 0, 1],
+                [2, 0, np.nan],
+                [3, 1, np.nan],
+                [4, 0, 2],
+                [np.nan, np.nan, 3],
+                [999, 1, 999],
+            ]
+        )
+        np.testing.assert_allclose(prepare(x, np.arange(5), (1,))[4], [2.5, 0, 0])
+        self.assertEqual(len(list(splits(10))), 1)
+        with self.assertRaises(ValueError):
+            list(splits(9))
 
     def test_reference_solver(self):
         x = self.x[:, :6]
@@ -61,7 +87,7 @@ class Validation(unittest.TestCase):
             ]
             for row in g.itertuples():
                 a = f[f.model == row.model]
-                self.assertEqual(len(a), 10 * len(d))
+                self.assertEqual(len(a), len(list(splits(len(d)))) * len(d))
                 self.assertTrue(a.groupby("seed").ID.nunique().eq(len(d)).all())
                 np.testing.assert_allclose(
                     abs(d.loc[a.ID, "NASOMETRY3"].values - a.pred).mean(),
