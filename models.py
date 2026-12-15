@@ -118,8 +118,11 @@ def candidates(name, x, y, tr, te):
 
 def cohort(mode):
     d = pd.read_csv(
-        "private/" + ("a" if mode == "sustained" else "e") + ".csv", index_col="ID"
+        "private/" + ("a" if mode in ("sustained", "common") else "e") + ".csv",
+        index_col="ID",
     ).sort_index()
+    if mode == "common":
+        d = d.loc[cohort("primary").index]
     d = d[d.NASOMETRY3.between(0 if mode == "zeros" else 1e-12, 100)]
     if mode == "matched":
         d = d[d.NASOMETRY2.between(1e-12, 100)]
@@ -197,5 +200,11 @@ def run(mode):
 
 if __name__ == "__main__":
     with threadpool_limits(limits=1):
-        for mode in sys.argv[1:] or ["primary", "matched", "zeros", "sustained"]:
+        for mode in sys.argv[1:] or [
+            "primary",
+            "matched",
+            "zeros",
+            "sustained",
+            "common",
+        ]:
             run(mode)
