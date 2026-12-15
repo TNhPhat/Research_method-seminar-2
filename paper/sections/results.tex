@@ -1,0 +1,41 @@
+\section{Results and Analysis}
+\label{sec:results}
+\subsection{Cohort and acoustic changes}
+Of 54 isolated /e/ recordings, eight lasted less than 0.5\,s (three at Ses1 and five at Ses2). Twenty-two of 27 patients had usable pairs. Excluding three zero targets left 19 patients. Of 161 available sustained /a/ takes, one failed the voicing criterion. All 27 patients retained a pair and 24 had nonzero targets.
+Table~\ref{tab:changes} shows that the middle half of changes spanned zero for every measure. For example, median $F_0$ change was just 1.10\,Hz despite shifts in both directions.
+
+\begin{table}[t]
+\centering
+\caption{Within-patient changes on /e/ (Ses2 minus Ses1, $n=19$). Q1 and Q3 are quartiles. pp denotes percentage points.}
+\label{tab:changes}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Measure & Q1 & Median & Q3 \\
+\midrule
+\input{sections/paired} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Forecasting performance}
+M2 reduced MAE relative to M1 by 0.577 percentage points (Table~\ref{tab:primary}). The conditional 95\% bootstrap interval was approximately $[0.000,1.265]$, with the lower endpoint within 0.001 of zero. M2 improved mean absolute error for 14 of 19 patients and in seven of ten repetitions. Omitting one patient's errors at a time gave reductions of 0.294 to 0.697 points. M2 also outperformed MC by 0.791 points. However, M0 had the lowest MAE and RMSE. The M0 minus M2 contrast was $-0.294$ ($[-1.408,0.772]$).
+
+\begin{table}[t]
+\centering
+\caption{Held-out errors in nasalance percentage points for the same 19 patients. PLS, SVR and GPR use M2 inputs.}
+\label{tab:primary}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Model & MAE & RMSE & Bias \\
+\midrule
+\input{sections/scores} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sensitivity and secondary analyses}
+Keeping zero targets reduced the M1 minus M2 contrast to 0.307 ($[-0.274,0.892]$). Clipping predictions on the primary cohort yielded 0.447 ($[-0.038,1.026]$). On sustained /a/, M1 and M2 achieved MAEs of 9.202 and 9.399 ($n=24$). Restricting /a/ to the same 19 patients as /e/ gave a contrast of $-0.162$ ($[-0.681,0.306]$).
+
+Among 18 patients with nonzero Ses2 nasometry, MAE was 10.301 for M0, 12.183 for M1, 11.191 for M2, 14.807 for persistence and 16.372 for residual regression. The persistence minus M2 interval was wide ($[-3.304,11.530]$). In M2, shimmer change had the largest mean absolute SHAP value (0.650 points), yet its coefficient was nonzero in only 49.5\% of half-sample fits, weighted by held-out fold size.
