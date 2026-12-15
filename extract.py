@@ -67,8 +67,8 @@ q = pd.DataFrame(
 q.to_csv("private/qc.csv", index=False)
 q.groupby(["task", "visit"]).ok.agg(["size", "sum"]).to_csv("results/qc.csv")
 d = d.join(clinical(1)[["AGE", "GENDER"]]).join(clinical(2)[["NASALITY TEST2"]])
-assert set(d.GENDER) == {"female", "male"}
-d["female"] = (d.pop("GENDER") == "female").astype(float)
+assert set(d.GENDER.dropna()) <= {"female", "male"}
+d["female"] = d.pop("GENDER").map({"female": 1.0, "male": 0.0})
 for vowel in ["e", "a"]:
     data = d.copy()
     for s in (1, 2):

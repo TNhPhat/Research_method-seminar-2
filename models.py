@@ -3,7 +3,7 @@ from sklearn.linear_model import enet_path
 from sklearn.linear_model import lars_path
 from sklearn.exceptions import ConvergenceWarning
 import warnings
-from sklearn.model_selection import KFold
+from sklearn.model_selection import KFold, LeaveOneOut
 
 start = time.time()
 grid = sorted(
@@ -80,6 +80,48 @@ from threadpoolctl import threadpool_limits
 import sys
 
 
+FEATURES = ["F0", "F1", "F2", "F3", "jitter", "shimmer", "HNR"]
+CLINICAL = ["AGE", "NASALITY TEST2", "female"]
+
+
+def acoustic(d, visit):
+    return d[[f"{k}_{visit}" for k in FEATURES]].to_numpy(dtype=float)
+
+
+def prepare(x, tr, binary=()):
+    # Preserve positions for attributions. Dropped predictors are identically zero.
+    if np.isfinite(x).all():
+        return x
+    out = np.zeros_like(x, dtype=float)
+    for j in range(x.shape[1]):
+        v = x[tr, j]
+        obs = v[np.isfinite(v)]
+        if len(obs) < 0.8 * len(v) or np.ptp(obs) == 0:
+            continue
+        value = float(obs.mean() > 0.5) if j in binary else np.median(obs)
+        out[:, j] = np.where(np.isfinite(x[:, j]), x[:, j], value)
+    return out
+
+
+def splits(n):
+    if n < 10:
+        raise ValueError("Below ten eligible patients: descriptive results only")
+    if n < 15:
+        yield 2026, LeaveOneOut()
+    else:
+        for seed in range(2026, 2036):
+            yield seed, KFold(5, shuffle=True, random_state=seed)
+
+
+def eligible(d, mode):
+    valid = d.NASOMETRY3.between(0, 100)
+    if mode != "zeros":
+        valid &= d.NASOMETRY3.ne(0)
+    if mode == "matched":
+        valid &= d.NASOMETRY2.between(0, 100) & d.NASOMETRY2.ne(0)
+    return d.loc[valid].copy()
+
+
 def candidates(name, x, y, tr, te):
     if name == "M4":
         spec = x[:, 17:]
@@ -87,6 +129,7 @@ def candidates(name, x, y, tr, te):
         k = min(4, np.linalg.matrix_rank(center), len(tr) - 1)
         assert k
         x = np.c_[x[:, :17], PCA(k, svd_solver="full").fit(spec[tr]).transform(spec)]
+    x = prepare(x, tr, (16,) if name in ("M3", "M4") else ())
     if name not in ("PLS", "SVR", "GPR"):
         return pred(x, y, tr, te), grid
     mu = x[tr].mean(0)
@@ -123,14 +166,17 @@ def cohort(mode):
     ).sort_index()
     if mode == "common":
         d = d.loc[cohort("primary").index]
-    d = d[d.NASOMETRY3.between(0 if mode == "zeros" else 1e-12, 100)]
-    if mode == "matched":
-        d = d[d.NASOMETRY2.between(1e-12, 100)]
-    if mode == "spectral":
+    d = eligible(d, mode)
+    if mode in ("vowel_qc", "sentence_qc"):
+        flag = pd.read_csv("private/flags.csv", index_col="ID")
+        d = d.loc[~flag.loc[d.index, mode]]
+    if mode in ("spectral", "sentence_qc"):
         d = d.loc[
-            d.index.intersection(pd.read_csv("private/spec.csv", index_col=0).index)
+            d.index.intersection(
+                pd.read_csv("private/spec.csv", index_col=0).dropna().index
+            )
         ]
-    assert d.index.is_unique and len(d) >= 15 and np.isfinite(d.values).all()
+    assert d.index.is_unique
     return d
 
 
@@ -138,16 +184,18 @@ def run(mode):
     d = cohort(mode)
     y = d.NASOMETRY3.to_numpy()
     early = d.NASOMETRY2.to_numpy()
-    x1 = d.iloc[:, 5:12].to_numpy()
-    x2 = d.iloc[:, 12:19].to_numpy()
+    x1 = acoustic(d, 1)
+    x2 = acoustic(d, 2)
     pair = np.c_[x2, x2 - x1]
-    clinical = np.c_[pair, d.iloc[:, 2:5]]
-    models = dict(M0=None, M1=x2, M2=pair, MC=np.c_[x1, x2])
+    clinical = np.c_[pair, d.reindex(columns=CLINICAL)]
+    models = dict(M0=None, M1=x2, M2=pair)
+    if np.isfinite(pair).all():
+        models["MC"] = np.c_[x1, x2]
     if mode == "matched":
         models.update(persistence=None, residual=pair)
     if mode == "primary":
         models.update(M3=clinical, PLS=pair, SVR=pair, GPR=pair)
-    if mode == "spectral":
+    if mode in ("spectral", "sentence_qc"):
         models = dict(
             M3=clinical,
             M4=np.c_[
@@ -155,10 +203,8 @@ def run(mode):
             ],
         )
     rows = []
-    for seed in range(2026, 2036):
-        for fold, (tr, te) in enumerate(
-            KFold(5, shuffle=True, random_state=seed).split(y)
-        ):
+    for seed, outer in splits(len(d)):
+        for fold, (tr, te) in enumerate(outer.split(y)):
             inner = [
                 (tr[u], tr[v])
                 for u, v in KFold(3, shuffle=True, random_state=seed * 10 + fold).split(
@@ -206,5 +252,6 @@ if __name__ == "__main__":
             "zeros",
             "sustained",
             "common",
+            "vowel_qc",
         ]:
             run(mode)
